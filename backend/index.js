@@ -1,48 +1,63 @@
-require('dotenv').config(); // Carga variables de entorno
-const express = require('express');
-const cors = require('cors');
-const morgan = require('morgan');
-const bcrypt = require('bcrypt');
-const jwt = require('jsonwebtoken');
-
-// Importar configuración de Sequelize
-const { sequelize, testConnection } = require('./config/database');
-const db = require('./models');
-
-// Configuración de Express
-const routes = require('./routes/routes');
+const express = require("express");
 const app = express();
+var logger = require('morgan');
+var path = require('path');
+var cookieParser = require('cookie-parser');
+const sequelize = require("./config/database");
+const userRoute = require("./routes/userRoutes");
+const publicacionRoute = require("./routes/publicacionRoutes");
 
-// Middlewares
-app.use(cors());
-app.use(morgan('dev')); 
+var swaggerJsDoc = require('swagger-jsdoc');
+var swaggerUI = require('swagger-ui-express');
+
+app.set('views', path.join(__dirname, 'views'));
+app.set('view engine', 'jade');
+
+app.use(logger('dev'));
 app.use(express.json());
+app.use(express.urlencoded({ extended: false }));
+app.use(cookieParser());
+app.use(express.static(path.join(__dirname, 'public')));
 
-// Aquí van las rutas
-app.use('/api', routes);
+app.use("/api/users", userRoute);
+app.use("/api/publicaciones", publicacionRoute);
 
-const PORT = process.env.PORT || 3001;
 
-// Función para inicializar el servidor
-async function startServer() {
-  try {
-    // Probar conexión a la base de datos
-    await testConnection();
-    
-    // Sincronizar modelos (en desarrollo)
-    if (process.env.NODE_ENV !== 'production') {
-      await sequelize.sync({ alter: true });
-      console.log('Modelos sincronizados con la base de datos.');
+app.get("/", (req, res) => {
+  res.send("La API esta corriendo.");
+});
+
+const options = {
+  definition: {
+    openapi:"3.0.3",
+    info: {
+      title: "Campus Conect Api Documentation",
+      version: "0.1",
+  } ,
+  servers: [
+    {
+      url: "http://localhost:3000",
     }
-    
-    // Iniciar servidor
-    app.listen(PORT, () => {
-      console.log(`Server is running on port ${PORT}`);
-    });
-  } catch (error) {
-    console.error('Error al inicializar el servidor:', error);
+  ],
+  components: {
+    schemas: {}
   }
-}
+},
+  apis: ["./routes/*.js"] 
+} 
 
-// Inicializar servidor
-startServer();
+const specs = swaggerJsDoc(options)
+app.use("/api-docs",swaggerUI.serve,swaggerUI.setup(specs))
+
+sequelize
+  .authenticate()
+  .then(() => {
+    console.log("Conectado a la base de datos Postgre");
+    return sequelize.sync({ alter: true });
+  })
+
+  .then(() => {
+    console.log("Modelos vinculados");
+  })
+  .catch((err) => console.error("DB error:", err));
+app.listen(3000, () => console.log("Listening to port 3000"));

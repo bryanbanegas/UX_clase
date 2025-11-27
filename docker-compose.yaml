@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:16
+    container_name: postgresMarket
+    restart: always
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: market_user
+      POSTGRES_PASSWORD: market_pass
+      POSTGRES_DB: market_db
+    volumes:
+      - db_data:/var/lib/postgresql/data
+
+volumes:
+  db_data:
